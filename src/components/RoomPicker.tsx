@@ -1,7 +1,6 @@
 import { CheckCircle2, Loader2, LogOut, RefreshCw, Users } from 'lucide-react';
+import { getRoomDisplayName, ROOMS } from '../data/rooms';
 import type { RoomSummary } from '../lib/api';
-
-const ROOMS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
 interface RoomPickerProps {
   rollNumber: string;
@@ -32,32 +31,42 @@ export function RoomPicker({
 }: RoomPickerProps) {
   const maxCount = Math.max(
     1,
-    ...ROOMS.map((room) => summary.counts[String(room)] ?? 0)
+    ...ROOMS.map((room) => summary.counts[String(room.number)] ?? 0)
   );
 
   const hasJoined = currentRoom !== null;
   const isUnchanged = hasJoined && selectedRoom === currentRoom;
   const canSubmit = selectedRoom !== null && !isSaving && !isUnchanged;
 
+  const currentRoomObj = currentRoom
+    ? ROOMS.find((r) => r.number === currentRoom)
+    : null;
+  const selectedRoomObj = selectedRoom
+    ? ROOMS.find((r) => r.number === selectedRoom)
+    : null;
+
   const buttonLabel = isSaving
     ? 'RECORDING...'
     : !hasJoined
       ? 'JOIN AS VOLUNTEER'
       : isUnchanged
-        ? `JOINED ROOM ${currentRoom}`
-        : `CHANGE TO ROOM ${selectedRoom}`;
+        ? `JOINED ${currentRoomObj?.title.toUpperCase() ?? `ROOM ${currentRoom}`}`
+        : `SWITCH TO ${selectedRoomObj?.isTba ? `ROOM ${selectedRoom} (TBA)` : (selectedRoomObj?.title.toUpperCase() ?? `ROOM ${selectedRoom}`)}`;
 
   return (
-    <main className="w-full max-w-5xl mx-auto px-4 pt-6 pb-12 sm:pt-10">
+    <main className="w-full max-w-6xl mx-auto px-4 pt-6 pb-12 sm:pt-10">
       {/* Heading */}
       <div className="animate-reveal text-center max-w-3xl mx-auto mb-8 sm:mb-10">
         <p className="font-condensed uppercase tracking-[0.26em] text-xs sm:text-sm text-emerald-400 font-semibold mb-2">
           {hasJoined ? 'Volunteer Recorded' : 'Pick One Room'}
         </p>
-        <h1 className="font-display uppercase tracking-[0.025em] text-[clamp(2.2rem,6vw,4rem)] leading-[1.02] text-[#F4F3EE]">
+        <h1 className="font-display uppercase tracking-[0.025em] text-[clamp(2.1rem,5.8vw,3.9rem)] leading-[1.03] text-[#F4F3EE]">
           {hasJoined ? (
             <>
-              You&apos;re in <span className="text-amber-300">Room {currentRoom}</span>
+              You&apos;re in{' '}
+              <span className="text-amber-300">
+                {getRoomDisplayName(currentRoom)}
+              </span>
             </>
           ) : (
             <>
@@ -124,68 +133,107 @@ export function RoomPicker({
         </div>
       </div>
 
-      {/* Rooms 1–8 Grid */}
-      <div className="animate-reveal-delay-2 grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+      {/* Rooms 1–8 Image Card Grid */}
+      <div className="animate-reveal-delay-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
         {ROOMS.map((room) => {
-          const count = summary.counts[String(room)] ?? 0;
+          const count = summary.counts[String(room.number)] ?? 0;
           const pct = summary.totalVolunteers > 0 ? Math.round((count / maxCount) * 100) : 0;
-          const isSelected = selectedRoom === room;
-          const isSaved = currentRoom === room;
+          const isSelected = selectedRoom === room.number;
+          const isSaved = currentRoom === room.number;
 
           return (
             <button
-              key={room}
+              key={room.number}
               type="button"
-              onClick={() => onSelectRoom(room)}
+              onClick={() => onSelectRoom(room.number)}
               disabled={isSaving}
               aria-pressed={isSelected}
               className={[
-                'group relative text-left p-4 sm:p-5 rounded-[2px] border-[1.5px] transition-all duration-150 panel-texture',
-                'flex flex-col justify-between min-h-[126px] sm:min-h-[140px]',
+                'group relative text-left rounded-[2px] border-[1.5px] overflow-hidden transition-all duration-200 bg-[#0E1118]/95',
+                'flex flex-col',
                 isSelected
-                  ? 'bg-emerald-950/35 border-emerald-400 shadow-[0_0_24px_rgba(16,185,129,0.22)] -translate-y-0.5'
+                  ? 'border-emerald-400 shadow-[0_0_26px_rgba(16,185,129,0.28)] -translate-y-1'
                   : isSaved
-                    ? 'bg-amber-950/20 border-amber-400/70 hover:border-amber-300'
-                    : 'bg-[#0E1118]/90 border-white/15 hover:border-white/40 hover:bg-[#131722]',
+                    ? 'border-amber-400/80 hover:border-amber-300'
+                    : 'border-white/15 hover:border-white/45 hover:-translate-y-0.5',
               ].join(' ')}
             >
-              <div className="flex items-start justify-between gap-2">
-                <span className="font-display uppercase tracking-[0.04em] text-2xl sm:text-3xl text-[#F4F3EE]">
-                  Room {room}
+              {/* 16:9 Room Artwork */}
+              <div className="relative w-full aspect-video overflow-hidden bg-[#08090D]">
+                <img
+                  src={room.image}
+                  alt={room.isTba ? `${room.label} TBA` : `${room.label}: ${room.title}`}
+                  loading="lazy"
+                  className={[
+                    'w-full h-full object-cover transition-transform duration-300 group-hover:scale-105',
+                    room.isTba ? 'opacity-80' : 'opacity-95',
+                  ].join(' ')}
+                />
+                <div
+                  aria-hidden="true"
+                  className={`absolute inset-0 bg-gradient-to-t from-[#0E1118] via-[#0E1118]/25 to-transparent`}
+                />
+                <div
+                  aria-hidden="true"
+                  className={`absolute inset-0 bg-gradient-to-br ${room.accent} opacity-60`}
+                />
+
+                {/* Top-left Room Number Pill */}
+                <span className="absolute top-2.5 left-2.5 px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-[0.08em] bg-[#08090D]/80 backdrop-blur-sm border border-white/15 text-white/85 rounded-[2px]">
+                  {room.label}
                 </span>
 
+                {/* Top-right Status Badge */}
                 {isSaved ? (
-                  <span className="px-2 py-0.5 text-[10px] font-condensed uppercase tracking-[0.12em] font-bold bg-amber-400 text-[#08090D] rounded-[2px]">
+                  <span className="absolute top-2.5 right-2.5 px-2 py-0.5 text-[10px] font-condensed uppercase tracking-[0.12em] font-bold bg-amber-400 text-[#08090D] rounded-[2px]">
                     Yours
                   </span>
                 ) : isSelected ? (
-                  <span className="px-2 py-0.5 text-[10px] font-condensed uppercase tracking-[0.12em] font-bold bg-emerald-400 text-[#08090D] rounded-[2px]">
+                  <span className="absolute top-2.5 right-2.5 px-2 py-0.5 text-[10px] font-condensed uppercase tracking-[0.12em] font-bold bg-emerald-400 text-[#08090D] rounded-[2px]">
                     Picked
+                  </span>
+                ) : room.isTba ? (
+                  <span className="absolute top-2.5 right-2.5 px-2 py-0.5 text-[10px] font-condensed uppercase tracking-[0.12em] font-bold bg-white/15 backdrop-blur-sm text-white/80 rounded-[2px]">
+                    TBA
                   </span>
                 ) : null}
               </div>
 
-              <div className="mt-4">
-                <div className="flex items-baseline justify-between text-xs mb-1.5">
-                  <span className="font-condensed uppercase tracking-[0.12em] text-white/55">
-                    Volunteers
-                  </span>
-                  <span className="font-mono font-bold text-sm text-white/90">
-                    {count}
-                  </span>
-                </div>
-                <div className="h-1.5 w-full bg-white/[0.08] rounded-full overflow-hidden">
-                  <div
+              {/* Card Body */}
+              <div className="flex-1 flex flex-col justify-between p-4">
+                <div>
+                  <h2
                     className={[
-                      'h-full rounded-full transition-all duration-300',
-                      isSelected
-                        ? 'bg-emerald-400'
-                        : isSaved
-                          ? 'bg-amber-400'
-                          : 'bg-white/35 group-hover:bg-white/55',
+                      'font-display uppercase tracking-[0.03em] text-2xl leading-tight',
+                      room.isTba ? 'text-white/75' : 'text-[#F4F3EE]',
                     ].join(' ')}
-                    style={{ width: `${pct}%` }}
-                  />
+                  >
+                    {room.isTba ? `${room.label} — TBA` : room.title}
+                  </h2>
+                </div>
+
+                <div className="mt-4">
+                  <div className="flex items-baseline justify-between text-xs mb-1.5">
+                    <span className="font-condensed uppercase tracking-[0.12em] text-white/55">
+                      Volunteers
+                    </span>
+                    <span className="font-mono font-bold text-sm text-white/95">
+                      {count}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full bg-white/[0.08] rounded-full overflow-hidden">
+                    <div
+                      className={[
+                        'h-full rounded-full transition-all duration-300',
+                        isSelected
+                          ? 'bg-emerald-400'
+                          : isSaved
+                            ? 'bg-amber-400'
+                            : 'bg-white/35 group-hover:bg-white/60',
+                      ].join(' ')}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
                 </div>
               </div>
             </button>
@@ -200,7 +248,7 @@ export function RoomPicker({
           onClick={onSubmit}
           disabled={!canSubmit}
           className={[
-            'comic-cta inline-flex items-center justify-center gap-3 px-9 sm:px-14 py-4 min-w-[260px]',
+            'comic-cta inline-flex items-center justify-center gap-3 px-9 sm:px-14 py-4 min-w-[270px]',
             'font-display uppercase tracking-[0.1em] text-xl sm:text-2xl',
             'border-[1.5px] rounded-[2px]',
             canSubmit

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { EntryScreen } from './components/EntryScreen';
 import { RoomPicker } from './components/RoomPicker';
+import { getRoomDisplayName } from './data/rooms';
 import {
   ApiError,
   checkVolunteerStatus,
@@ -121,17 +122,17 @@ export default function App() {
       if (res.status === 'joined') {
         setFeedback({
           type: 'success',
-          text: `You joined as a volunteer for Room ${res.roomNumber}! You can change your room anytime.`,
+          text: `You joined as a volunteer for ${getRoomDisplayName(res.roomNumber)}! You can change your room anytime.`,
         });
       } else if (res.status === 'updated') {
         setFeedback({
           type: 'success',
-          text: `Choice updated: moved from Room ${res.previousRoom} to Room ${res.roomNumber}.`,
+          text: `Choice updated: moved from ${getRoomDisplayName(res.previousRoom ?? res.roomNumber)} to ${getRoomDisplayName(res.roomNumber)}.`,
         });
       } else {
         setFeedback({
           type: 'success',
-          text: `You're already recorded for Room ${res.roomNumber}.`,
+          text: `You're already recorded for ${getRoomDisplayName(res.roomNumber)}.`,
         });
       }
     } catch (err) {
