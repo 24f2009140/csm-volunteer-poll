@@ -1,37 +1,38 @@
 export interface RoomSummary {
   totalVolunteers: number;
+  totalSelections: number;
+  maxPerOption: number;
   counts: Record<string, number>;
+  members: Record<string, string[]>;
   updatedAt: string;
 }
 
 export interface StatusResponse {
   hasJoined: boolean;
   rollNumber: string;
-  roomNumber?: number;
-  createdAt?: string;
-  updatedAt?: string;
+  selectedRooms: number[];
   summary: RoomSummary;
 }
 
 export interface VolunteerResponse {
   status: 'joined' | 'updated' | 'unchanged';
   rollNumber: string;
-  roomNumber: number;
-  previousRoom: number | null;
-  createdAt: string;
-  updatedAt: string;
+  selectedRooms: number[];
+  previousRooms: number[];
   summary: RoomSummary;
 }
 
 export class ApiError extends Error {
   code: string;
   status: number;
+  summary?: RoomSummary;
 
-  constructor(message: string, code: string, status: number) {
+  constructor(message: string, code: string, status: number, summary?: RoomSummary) {
     super(message);
     this.name = 'ApiError';
     this.code = code;
     this.status = status;
+    this.summary = summary;
   }
 }
 
@@ -41,7 +42,8 @@ async function parseJson<T>(res: Response): Promise<T> {
     const message =
       typeof data.message === 'string' ? data.message : 'Request failed. Please try again.';
     const code = typeof data.error === 'string' ? data.error : 'UNKNOWN_ERROR';
-    throw new ApiError(message, code, res.status);
+    const summary = data.summary as RoomSummary | undefined;
+    throw new ApiError(message, code, res.status, summary);
   }
   return data as T;
 }
@@ -55,14 +57,14 @@ export async function checkVolunteerStatus(rollNumber: string): Promise<StatusRe
   return parseJson<StatusResponse>(res);
 }
 
-export async function saveVolunteerRoom(
+export async function saveVolunteerRooms(
   rollNumber: string,
-  roomNumber: number
+  roomNumbers: number[]
 ): Promise<VolunteerResponse> {
   const res = await fetch('/api/volunteer', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ rollNumber, roomNumber }),
+    body: JSON.stringify({ rollNumber, roomNumbers }),
   });
   return parseJson<VolunteerResponse>(res);
 }

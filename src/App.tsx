@@ -6,13 +6,15 @@ import {
   ApiError,
   checkVolunteerStatus,
   fetchRoomCounts,
-  saveVolunteerRoom,
+  saveVolunteerRooms,
   type RoomSummary,
 } from './lib/api';
 import { clearSavedRoll, getSavedRoll, saveRoll } from './lib/storage';
 
 const EMPTY_SUMMARY: RoomSummary = {
   totalVolunteers: 0,
+  totalSelections: 0,
+  maxPerOption: 7,
   counts: {
     '1': 0,
     '2': 0,
@@ -26,6 +28,19 @@ const EMPTY_SUMMARY: RoomSummary = {
     '10': 0,
     '11': 0,
   },
+  members: {
+    '1': [],
+    '2': [],
+    '3': [],
+    '4': [],
+    '5': [],
+    '6': [],
+    '7': [],
+    '8': [],
+    '9': [],
+    '10': [],
+    '11': [],
+  },
   updatedAt: '',
 };
 
@@ -38,8 +53,8 @@ export default function App() {
   const [isChecking, setIsChecking] = useState(false);
   const [entryError, setEntryError] = useState<string | null>(null);
 
-  const [currentRoom, setCurrentRoom] = useState<number | null>(null);
-  const [selectedRoom, setSelectedRoom] = useState<number | null>(null);
+  const [savedRooms, setSavedRooms] = useState<number[]>([]);
+  const [selectedRooms, setSelectedRooms] = useState<number[]>([]);
   const [summary, setSummary] = useState<RoomSummary>(EMPTY_SUMMARY);
   const [isSaving, setIsSaving] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -47,7 +62,6 @@ export default function App() {
     null
   );
 
-  // Restore last verified roll number on refresh
   useEffect(() => {
     const saved = getSavedRoll();
     if (!saved) return;
@@ -60,13 +74,8 @@ export default function App() {
         if (cancelled) return;
         setRollNumber(status.rollNumber);
         setSummary(status.summary);
-        if (status.hasJoined && status.roomNumber) {
-          setCurrentRoom(status.roomNumber);
-          setSelectedRoom(status.roomNumber);
-        } else {
-          setCurrentRoom(null);
-          setSelectedRoom(null);
-        }
+        setSavedRooms(status.selectedRooms);
+        setSelectedRooms(status.selectedRooms);
         setStage('rooms');
       } catch {
         // Stay on entry screen if backend is temporarily unreachable
@@ -89,15 +98,8 @@ export default function App() {
       saveRoll(status.rollNumber);
       setRollNumber(status.rollNumber);
       setSummary(status.summary);
-
-      if (status.hasJoined && status.roomNumber) {
-        setCurrentRoom(status.roomNumber);
-        setSelectedRoom(status.roomNumber);
-      } else {
-        setCurrentRoom(null);
-        setSelectedRoom(null);
-      }
-
+      setSavedRooms(status.selectedRooms);
+      setSelectedRooms(status.selectedRooms);
       setStage('rooms');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
@@ -111,40 +113,57 @@ export default function App() {
     }
   };
 
+  const handleToggleRoom = (room: number) => {
+    setFeedback(null);
+    setSelectedRooms((prev) =>
+      prev.includes(room)
+        ? prev.filter((r) => r !== room)
+        : [...prev, room].sort((a, b) => a - b)
+    );
+  };
+
   const handleSave = async () => {
-    if (!rollNumber || selectedRoom === null || isSaving) return;
+    if (!rollNumber || isSaving) return;
     setIsSaving(true);
     setFeedback(null);
 
     try {
-      const res = await saveVolunteerRoom(rollNumber, selectedRoom);
-      setCurrentRoom(res.roomNumber);
-      setSelectedRoom(res.roomNumber);
+      const res = await saveVolunteerRooms(rollNumber, selectedRooms);
+      setSavedRooms(res.selectedRooms);
+      setSelectedRooms(res.selectedRooms);
       setSummary(res.summary);
 
-      if (res.status === 'joined') {
+      if (res.selectedRooms.length === 0) {
         setFeedback({
           type: 'success',
-          text: `You joined as a volunteer for ${getRoomDisplayName(res.roomNumber)}! You can change your room anytime.`,
+          text: 'All your volunteer selections have been removed.',
+        });
+      } else if (res.status === 'joined') {
+        setFeedback({
+          type: 'success',
+          text: `Joined as volunteer for: ${res.selectedRooms.map(getRoomDisplayName).join(', ')}.`,
         });
       } else if (res.status === 'updated') {
         setFeedback({
           type: 'success',
-          text: `Choice updated: moved from ${getRoomDisplayName(res.previousRoom ?? res.roomNumber)} to ${getRoomDisplayName(res.roomNumber)}.`,
+          text: `Updated selections: ${res.selectedRooms.map(getRoomDisplayName).join(', ')}.`,
         });
       } else {
         setFeedback({
           type: 'success',
-          text: `You're already recorded for ${getRoomDisplayName(res.roomNumber)}.`,
+          text: 'Your selections are already up to date.',
         });
       }
     } catch (err) {
+      if (err instanceof ApiError && err.summary) {
+        setSummary(err.summary);
+      }
       setFeedback({
         type: 'error',
         text:
           err instanceof ApiError
             ? err.message
-            : 'Network error while recording your room. Please try again.',
+            : 'Network error while saving selections. Please try again.',
       });
     } finally {
       setIsSaving(false);
@@ -159,7 +178,7 @@ export default function App() {
     } catch {
       setFeedback({
         type: 'error',
-        text: 'Could not refresh room counts right now.',
+        text: 'Could not refresh volunteer counts right now.',
       });
     } finally {
       setIsRefreshing(false);
@@ -170,8 +189,8 @@ export default function App() {
     clearSavedRoll();
     setStage('entry');
     setRollNumber('');
-    setCurrentRoom(null);
-    setSelectedRoom(null);
+    setSavedRooms([]);
+    setSelectedRooms([]);
     setFeedback(null);
     setEntryError(null);
   };
@@ -184,7 +203,7 @@ export default function App() {
       />
 
       {stage === 'rooms' && (
-        <header className="relative z-20 w-full max-w-5xl mx-auto px-4 pt-5 pb-2 flex items-center justify-between">
+        <header className="relative z-20 w-full max-w-6xl mx-auto px-4 pt-5 pb-2 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <span
               className="h-[10px] w-[10px] bg-emerald-400 inline-block rotate-45"
@@ -211,16 +230,13 @@ export default function App() {
         ) : (
           <RoomPicker
             rollNumber={rollNumber}
-            currentRoom={currentRoom}
-            selectedRoom={selectedRoom}
+            savedRooms={savedRooms}
+            selectedRooms={selectedRooms}
             summary={summary}
             isSaving={isSaving}
             isRefreshing={isRefreshing}
             feedback={feedback}
-            onSelectRoom={(room) => {
-              setSelectedRoom(room);
-              setFeedback(null);
-            }}
+            onToggleRoom={handleToggleRoom}
             onSubmit={() => {
               void handleSave();
             }}
@@ -234,7 +250,7 @@ export default function App() {
 
       <footer className="relative z-10 w-full py-5 px-4 text-center border-t border-white/[0.06]">
         <p className="font-condensed uppercase tracking-[0.22em] text-[11px] text-white/35">
-          CSM VOLUNTEER POLL &bull; ROOMS 1–8 &bull; CHOICE CAN BE CHANGED
+          CSM VOLUNTEER POLL &bull; MULTI-SELECT &bull; MAX 7 PER OPTION
         </p>
       </footer>
     </div>

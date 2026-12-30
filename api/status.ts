@@ -2,7 +2,6 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { fetchRoomSummary, getSupabaseAdmin } from './_lib/supabase.js';
 import {
   isValidRollNumber,
-  isValidRoomNumber,
   normalizeRollNumber,
 } from './_lib/validation.js';
 
@@ -37,9 +36,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const [{ data, error }, summary] = await Promise.all([
       supabase
         .from('room_volunteers')
-        .select('room_number, created_at, updated_at')
+        .select('room_number')
         .eq('roll_number', rollNumber)
-        .maybeSingle(),
+        .order('room_number', { ascending: true }),
       fetchRoomSummary(supabase),
     ]);
 
@@ -51,27 +50,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    if (!data) {
-      return res.status(200).json({
-        hasJoined: false,
-        rollNumber,
-        summary,
-      });
-    }
-
-    if (!isValidRoomNumber(data.room_number)) {
-      return res.status(500).json({
-        error: 'DATA_INTEGRITY_ERROR',
-        message: 'Stored room choice is invalid.',
-      });
-    }
+    const selectedRooms = (data ?? []).map((row) => Number(row.room_number));
 
     return res.status(200).json({
-      hasJoined: true,
+      hasJoined: selectedRooms.length > 0,
       rollNumber,
-      roomNumber: data.room_number,
-      createdAt: data.created_at,
-      updatedAt: data.updated_at,
+      selectedRooms,
       summary,
     });
   } catch (err) {
