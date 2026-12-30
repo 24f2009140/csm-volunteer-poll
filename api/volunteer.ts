@@ -37,7 +37,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!isValidRoomNumber(roomNumber)) {
       return res.status(400).json({
         error: 'INVALID_ROOM_NUMBER',
-        message: 'Room must be an integer between 1 and 8.',
+        message: 'Selection must be a valid room or team option (1–11).',
       });
     }
 

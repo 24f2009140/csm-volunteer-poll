@@ -1,4 +1,4 @@
-export const ROOM_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+export const ROOM_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
 export type RoomNumber = (typeof ROOM_NUMBERS)[number];
 
 /**
@@ -23,7 +23,7 @@ export function isValidRoomNumber(value: unknown): value is RoomNumber {
     typeof value === 'number' &&
     Number.isInteger(value) &&
     value >= 1 &&
-    value <= 8
+    value <= 11
   );
 }
 

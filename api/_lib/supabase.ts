@@ -46,6 +46,9 @@ export async function fetchRoomSummary(supabase: SupabaseClient): Promise<RoomSu
     6: 0,
     7: 0,
     8: 0,
+    9: 0,
+    10: 0,
+    11: 0,
   };
 
   // Prefer the dedicated SQL aggregate RPC function when present
@@ -59,7 +62,7 @@ export async function fetchRoomSummary(supabase: SupabaseClient): Promise<RoomSu
       volunteer_count: number | string;
     }>) {
       const room = Number(row.room_number);
-      if (room >= 1 && room <= 8) {
+      if (room >= 1 && room <= 11) {
         counts[room] = Number(row.volunteer_count) || 0;
       }
     }

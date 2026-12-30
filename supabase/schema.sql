@@ -22,9 +22,9 @@ CREATE TABLE IF NOT EXISTS public.room_volunteers (
     roll_number ~ '^24VD(?:1A66(?:0[1-9]|[1-6][0-9]|7[01])|5A660[1-6])$'
   ),
 
-  -- Enforce rooms 1 to 8
+  -- Enforce Rooms 1-8 and Fest Teams (9=Dance, 10=Tech, 11=Crafts)
   CONSTRAINT room_volunteers_room_number_range CHECK (
-    room_number BETWEEN 1 AND 8
+    room_number BETWEEN 1 AND 11
   )
 );
 
@@ -64,7 +64,7 @@ REVOKE ALL ON TABLE public.room_volunteers FROM authenticated;
 
 GRANT SELECT, INSERT, UPDATE ON TABLE public.room_volunteers TO service_role;
 
--- Atomic aggregate counts for Rooms 1-8 (service_role only)
+-- Atomic aggregate counts for options 1-11 (service_role only)
 CREATE OR REPLACE FUNCTION public.get_room_volunteer_counts()
 RETURNS TABLE (room_number INTEGER, volunteer_count BIGINT)
 LANGUAGE sql
@@ -72,7 +72,7 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
   SELECT r.room_no::INTEGER AS room_number, COUNT(v.id)::BIGINT AS volunteer_count
-  FROM generate_series(1, 8) AS r(room_no)
+  FROM generate_series(1, 11) AS r(room_no)
   LEFT JOIN public.room_volunteers v ON v.room_number = r.room_no
   GROUP BY r.room_no
   ORDER BY r.room_no;
